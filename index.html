@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>LaundryCheck – Inspeksi Pakaian Laundry</title>
+<meta name="claude:search" content="Aplikasi web untuk usaha laundry: mendeteksi noda pada foto pakaian, mencatat kerusakan, menerjemahkan label perawatan kain menjadi program cuci, dan membuat nota inspeksi. Mirip alat bantu quality control laundry.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f7fb;--card:#fff;--tx:#14213d;--mut:#5b6b85;--pri:#0f7bff;--bd:#dce4f0;--ok:#118a4f;--warn:#b7791f;--bad:#c53030}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1626;--card:#16223a;--tx:#e8eefb;--mut:#9fb0cc;--pri:#4d9bff;--bd:#2a3a58;--ok:#4ccf8a;--warn:#f0b64d;--bad:#ff7b7b}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 16px 8px;max-width:900px;margin:auto}
+h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:var(--mut)}
+nav{display:flex;gap:6px;max-width:900px;margin:12px auto;padding:0 16px;overflow-x:auto}
+nav button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:999px;cursor:pointer;font:inherit}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+main{max-width:900px;margin:auto;padding:0 16px 40px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 8px}
+label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button.b{background:var(--pri);color:#fff;border:0;padding:10px 16px;border-radius:8px;font:inherit;cursor:pointer;margin:8px 6px 0 0}
+button.g{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+canvas{width:100%;max-width:520px;border-radius:10px;border:1px solid var(--bd);display:block;margin-top:10px}
+.res{border-left:4px solid var(--pri);padding:8px 12px;margin-top:12px;background:var(--bg);border-radius:6px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;border:1px solid var(--bd)}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:6px 0}.chk input{width:auto}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
+.hi{background:var(--bad)}.md{background:var(--warn)}.lo{background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
+.note{font-size:13px;color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);padding:8px 0}
+</style>
+</head>
+<body>
+<header><h1>🧺 LaundryCheck</h1><p>Alat bantu inspeksi pakaian sebelum dicuci: cek noda, kerusakan, dan label perawatan.</p></header>
+<nav id="nav"></nav>
+<main>
+<section id="s0" class="on">
+ <div class="card"><h2>1. Deteksi Noda dari Foto</h2>
+  <p class="note">Foto pakaian di permukaan polos dengan cahaya merata. Aplikasi membandingkan warna tiap area dengan warna dominan kain, lalu menandai area yang berbeda.</p>
+  <button class="b" id="camOn">📷 Buka Kamera</button>
+  <div id="camBox" hidden>
+   <video id="vid" playsinline muted style="width:100%;max-width:520px;border-radius:10px;border:1px solid var(--bd);background:#000;display:block"></video>
+   <button class="b" id="snap">📸 Ambil Foto & Analisis</button><button class="b g" id="flip">🔄 Balik Kamera</button><button class="b g" id="camOff">Tutup</button>
+  </div>
+  <div class="note" id="camMsg" style="margin:6px 0"></div>
+  <label>Atau unggah / ambil lewat kamera bawaan HP</label>
+  <input type="file" id="file" accept="image/*" capture="environment">
+  <label>Sensitivitas: <span id="sv">2.2</span> (kecil = lebih peka)</label>
+  <input type="range" id="sens" min="1.2" max="3.5" step="0.1" value="2.2">
+  <canvas id="cv" width="10" height="10" hidden></canvas>
+  <div id="out"></div>
+ </div>
+</section>
+<section id="s1">
+ <div class="card"><h2>2. Checklist Kerusakan</h2>
+  <p class="note">Centang kondisi yang ditemukan saat inspeksi. Hasilnya dipakai untuk catatan risiko di nota.</p>
+  <div id="dmg"></div><div class="res" id="dres">Belum ada yang dicentang.</div>
+ </div>
+</section>
+<section id="s2">
+ <div class="card"><h2>3. Pembaca Label Perawatan</h2>
+  <p class="note">Pilih simbol yang tertera di label kain, lalu aplikasi menyusun program cuci yang aman.</p>
+  <div class="grid" id="lab"></div>
+  <button class="b" id="lgo">Terjemahkan Label</button><div id="lres"></div>
+ </div>
+</section>
+<section id="s3">
+ <div class="card"><h2>4. Nota Inspeksi</h2>
+  <div class="grid"><div><label>Nama pelanggan</label><input id="cn"></div><div><label>Jenis pakaian</label><input id="ci" placeholder="mis. Kemeja putih"></div></div>
+  <label>Pratinjau nota</label><textarea id="nota" rows="11" readonly></textarea>
+  <button class="b" id="mk">Perbarui Nota</button><button class="b g" id="cp">Salin</button><button class="b g" id="sv2">Simpan Riwayat</button>
+ </div>
+ <div class="card"><h2>Riwayat Tersimpan</h2><div id="hist" class="note">Kosong.</div></div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const S={stain:null,dmg:[],label:null};
+["Deteksi Noda","Kerusakan","Label Perawatan","Nota & Riwayat"].forEach((t,i)=>{const b=document.createElement("button");b.textContent=t;b.className=i?"":"on";b.onclick=()=>{document.querySelectorAll("nav button").forEach((x,j)=>x.classList.toggle("on",i==j));document.querySelectorAll("section").forEach((x,j)=>x.classList.toggle("on",i==j));if(i==3)nota()};$("#nav").appendChild(b)});
+
+/* ===== 1. Deteksi noda ===== */
+const T={
+kuning:["Keringat / kunyit / kari","Rendam air hangat + deterjen enzim 30 menit; untuk kunyit jemur sebentar di matahari. Hindari air panas (mengunci protein keringat)."],
+cokelat:["Kopi / teh / karat / lumpur","Kopi & teh: bilas air dingin, lalu deterjen. Karat: oles larutan asam sitrat/lemon. Jangan pakai pemutih klorin pada karat."],
+merah:["Darah / saus tomat / lipstik","Darah: air DINGIN + garam, jangan air panas. Saus/lipstik: bersihkan minyak dengan pelarut ringan, lalu cuci enzim."],
+gelap:["Tinta / oli / minyak / lumpur gelap","Minyak & oli: tabur bedak/baking soda, tunggu 15 menit, lalu sabun pencuci piring. Tinta: dab alkohol dari sisi belakang kain."],
+biru:["Tinta pulpen / luntur warna lain","Dab alkohol atau hairspray pada tinta. Jika luntur, cuci terpisah segera dan jangan dikeringkan sebelum bersih."],
+hijau:["Rumput / getah daun","Gosok deterjen cair atau alkohol, diamkan 10 menit, cuci enzim. Uji dulu di bagian dalam kain."],
+lain:["Tidak teridentifikasi","Lakukan uji sebaiknya di bagian tersembunyi dan mulai dengan deterjen lembut. Tanyakan pelanggan penyebabnya."]};
+function hsl(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));h=M==r?((g-b)/d)%6:M==g?(b-r)/d+2:(r-g)/d+4;h=(h*60+360)%360}return[h,s,l]}
+function classify(r,g,b){const[h,s,l]=hsl(r,g,b);if(l<.2)return"gelap";if(s<.15)return l<.45?"gelap":"lain";
+if(h<14||h>340)return"merah";if(h<40)return l<.4?"cokelat":(s>.45&&l>.4?"kuning":"cokelat");if(h<70)return"kuning";if(h<165)return"hijau";if(h<290)return"biru";return"merah"}
+$("#sens").oninput=()=>{$("#sv").textContent=$("#sens").value;if(img)run()};
+let img=null;
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;const i=new Image();i.onload=()=>{img=i;run()};i.src=URL.createObjectURL(f)};
+function run(){
+ const W=260,sc=Math.min(1,W/Math.max(img.width,img.height)),w=Math.round(img.width*sc),h=Math.round(img.height*sc);
+ const c=$("#cv");c.width=w;c.height=h;c.hidden=false;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,n=w*h,hs=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];
+ for(let i=0;i<n;i++)for(let k=0;k<3;k++)hs[k][d[i*4+k]]++;
+ const med=hs.map(a=>{let s=0;for(let v=0;v<256;v++){s+=a[v];if(s>=n/2)return v}});
+ const ds=new Float32Array(n);let sum=0;
+ for(let i=0;i<n;i++){const v=Math.hypot(d[i*4]-med[0],d[i*4+1]-med[1],d[i*4+2]-med[2]);ds[i]=v;sum+=v}
+ const mean=sum/n;let sq=0;for(let i=0;i<n;i++)sq+=(ds[i]-mean)**2;
+ const thr=Math.max(45,mean+(+$("#sens").value)*Math.sqrt(sq/n));
+ let cnt=0,R=0,G=0,B=0;const mk=new Uint8Array(n);
+ for(let i=0;i<n;i++)if(ds[i]>thr){mk[i]=1;cnt++;R+=d[i*4];G+=d[i*4+1];B+=d[i*4+2]}
+ const cov=cnt/n*100;x.lineWidth=2;x.strokeStyle="#ff2d55";x.fillStyle="rgba(255,45,85,.25)";
+ const cs=8;for(let y=0;y<h;y+=cs)for(let q=0;q<w;q+=cs){let a=0,t=0;for(let yy=y;yy<Math.min(h,y+cs);yy++)for(let xx=q;xx<Math.min(w,q+cs);xx++){t++;a+=mk[yy*w+xx]}if(a/t>.4){x.fillRect(q,y,cs,cs);x.strokeRect(q,y,cs,cs)}}
+ let html;
+ if(cov<.8){S.stain=null;html=`<div class="res"><b>Tidak ada noda signifikan terdeteksi.</b><br><span class="note">Coba naikkan sensitivitas, atau foto ulang lebih dekat.</span></div>`}
+ else{R=R/cnt|0;G=G/cnt|0;B=B/cnt|0;const k=classify(R,G,B),sev=cov>12?["hi","Berat"]:cov>4?["md","Sedang"]:["lo","Ringan"];
+  S.stain={nama:T[k][0],tip:T[k][1],cov:cov.toFixed(1),sev:sev[1]};
+  html=`<div class="res"><span class="tag ${sev[0]}">${sev[1]}</span> Luas area mencurigakan: <b>${cov.toFixed(1)}%</b><br>Warna rata-rata noda: <span class="sw" style="background:rgb(${R},${G},${B})"></span> rgb(${R},${G},${B})<br>Dugaan jenis: <b>${T[k][0]}</b><br><b>Penanganan:</b> ${T[k][1]}`+(cov>40?`<br><span style="color:var(--bad)">Area terlalu luas. Kemungkinan kain bermotif atau pencahayaan tidak rata, hasil kurang akurat.</span>`:"")+`</div><p class="note">Ini deteksi berbasis warna (heuristik), bukan pengganti pemeriksaan petugas. Konfirmasi dugaan sebelum perlakuan.</p>`}
+ $("#out").innerHTML=html}
+
+/* ===== Kamera langsung ===== */
+let stream=null,facing="environment";
+async function camOn(){
+ camOff(true);
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("#camMsg").textContent="Browser tidak mendukung akses kamera. Gunakan tombol unggah di bawah.";return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280}},audio:false});
+  const v=$("#vid");v.srcObject=stream;await v.play();$("#camBox").hidden=false;$("#camOn").hidden=true;$("#camMsg").textContent="Arahkan kamera ke pakaian pada permukaan polos, cahaya merata, lalu tekan Ambil Foto."}
+ catch(e){$("#camMsg").textContent="Kamera tidak bisa dibuka (izin ditolak atau tidak tersedia di halaman ini). Gunakan kolom unggah di bawah, di HP akan membuka kamera bawaan."}}
+function camOff(keep){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(!keep){$("#camBox").hidden=true;$("#camOn").hidden=false}}
+function snap(){const v=$("#vid");if(!v.videoWidth)return;const t=document.createElement("canvas");t.width=v.videoWidth;t.height=v.videoHeight;t.getContext("2d").drawImage(v,0,0);const i=new Image();i.onload=()=>{img=i;camOff();$("#camMsg").textContent="";run()};i.src=t.toDataURL("image/jpeg",.9)}
+$("#camOn").onclick=camOn;$("#snap").onclick=snap;$("#camOff").onclick=()=>camOff();
+$("#flip").onclick=()=>{facing=facing=="environment"?"user":"environment";camOn()};
+
+/* ===== 2. Kerusakan ===== */
+const D=[["Sobek / berlubang",3],["Jahitan lepas",2],["Kancing / resleting rusak",2],["Luntur / pudar sebelum dicuci",2],["Bulu halus (pilling) / kain menipis",1],["Kerutan permanen / bekas gosong",2],["Bau menyengat (apek / jamur)",1],["Bercak jamur",3]];
+D.forEach((d,i)=>{const l=document.createElement("label");l.className="chk";l.innerHTML=`<input type="checkbox" data-i="${i}"> ${d[0]}`;$("#dmg").appendChild(l)});
+$("#dmg").onchange=()=>{S.dmg=[...document.querySelectorAll("#dmg input:checked")].map(c=>D[c.dataset.i]);const t=S.dmg.reduce((a,b)=>a+b[1],0);
+ const lv=!S.dmg.length?null:t>=5?["hi","Risiko tinggi: minta persetujuan pelanggan tertulis sebelum proses, cuci mode lembut/tangan."]:t>=3?["md","Risiko sedang: beri tahu pelanggan, gunakan kantong jaring dan program lembut."]:["lo","Risiko rendah: proses normal, catat di nota."];
+ S.risk=lv;$("#dres").innerHTML=lv?`<span class="tag ${lv[0]}">Skor ${t}</span> ${lv[1]}<br>Temuan: ${S.dmg.map(x=>x[0]).join(", ")}`:"Belum ada yang dicentang."};
+
+/* ===== 3. Label ===== */
+const L={wash:["Simbol cuci",["Mesin 30°C","Mesin 40°C","Mesin 60°C","Mesin 95°C","Cuci tangan","Dilarang dicuci"]],
+bleach:["Pemutih",["Boleh semua pemutih","Hanya pemutih oksigen","Dilarang pemutih"]],
+dry:["Pengeringan",["Mesin pengering suhu rendah","Mesin pengering normal","Dilarang mesin pengering","Jemur digantung","Jemur rebahan"]],
+iron:["Setrika",["Satu titik (maks 110°C)","Dua titik (maks 150°C)","Tiga titik (maks 200°C)","Dilarang disetrika"]],
+dc:["Dry clean",["Boleh dry clean","Dilarang dry clean"]]};
+Object.entries(L).forEach(([k,[t,o]])=>{const d=document.createElement("div");d.innerHTML=`<label>${t}</label><select id="l_${k}">`+o.map((x,i)=>`<option value="${i}">${x}</option>`).join("")+`</select>`;$("#lab").appendChild(d)});
+$("#lgo").onclick=()=>{const v=k=>+$("#l_"+k).value,w=v("wash"),b=v("bleach"),dr=v("dry"),ir=v("iron"),dc=v("dc"),a=[],p=[];
+ if(w==5){p.push(dc==0?"Layanan: <b>Dry clean</b> saja.":"Label melarang cuci dan dry clean. Tolak atau konsultasikan dengan pelanggan.")}
+ else{const m=["30°C, putaran normal","40°C, putaran normal","60°C, putaran kuat","95°C, putaran kuat","Cuci tangan, air dingin-suam, tanpa diperas keras"];p.push(`Layanan: <b>Cuci ${w==4?"tangan":"mesin"}</b> – ${m[w]}`)}
+ p.push("Pemutih: "+["boleh (uji warna dulu)","gunakan hanya pemutih oksigen","<b>jangan</b> gunakan pemutih"][b]);
+ p.push("Pengeringan: "+["mesin suhu rendah","mesin suhu normal","<b>jangan</b> dimesin, jemur","jemur digantung","jemur rebahan (cegah melar)"][dr]);
+ p.push("Setrika: "+["maks 110°C (sintetis/sutra, hindari uap)","maks 150°C","maks 200°C (katun/linen)","<b>jangan</b> disetrika"][ir]);
+ if(w>=3)a.push("Suhu tinggi bisa menyusutkan kain katun. Pastikan label memang mengizinkan.");
+ if(w==4||dr>=2)a.push("Pisahkan dari cucian massal dan beri penanda 'manual'.");
+ if(b==2&&S.stain)a.push("Ada noda pada pakaian ini, tetapi pemutih dilarang. Gunakan penghilang noda berbasis enzim.");
+ if(dc==1&&w==5)a.push("Pakaian tidak dapat diproses secara normal.");
+ S.label=p.map(x=>x.replace(/<[^>]+>/g,""));S.lw=a;
+ $("#lres").innerHTML=`<div class="res">${p.map(x=>`<div class="row">${x}</div>`).join("")}</div>`+(a.length?`<div class="res" style="border-color:var(--warn)"><b>Peringatan:</b><br>${a.join("<br>")}</div>`:"")};
+
+/* ===== 4. Nota ===== */
+function nota(){const t=new Date().toLocaleString("id-ID"),n=$("#cn").value||"-",i=$("#ci").value||"-";
+ const L2=[`NOTA INSPEKSI LAUNDRYCHECK`,`Tanggal   : ${t}`,`Pelanggan : ${n}`,`Pakaian   : ${i}`,"",
+ "[NODA]",S.stain?`${S.stain.nama} (${S.stain.sev}, ${S.stain.cov}% area)\nPenanganan: ${S.stain.tip}`:"Tidak ada noda tercatat","",
+ "[KERUSAKAN]",S.dmg.length?S.dmg.map(x=>"- "+x[0]).join("\n")+"\n"+(S.risk?S.risk[1]:""):"Tidak ada kerusakan tercatat","",
+ "[PROGRAM CUCI]",S.label?S.label.join("\n"):"Label belum dibaca","",
+ "Pelanggan menyetujui proses di atas. Laundry tidak bertanggung jawab atas kerusakan yang sudah tercatat."];
+ $("#nota").value=L2.join("\n")}
+$("#mk").onclick=nota;
+$("#cp").onclick=()=>{nota();const e=$("#nota");e.select();try{navigator.clipboard.writeText(e.value)}catch(x){}try{document.execCommand("copy")}catch(x){}$("#cp").textContent="Tersalin ✓";setTimeout(()=>$("#cp").textContent="Salin",1500)};
+function hist(){let a=[];try{a=JSON.parse(localStorage.getItem("lc")||"[]")}catch(e){}return a}
+function showH(){const a=hist();$("#hist").innerHTML=a.length?a.map((r,i)=>`<div class="row"><span><b>${r.n}</b> – ${r.i}<br>${r.t}</span><button class="b g" style="margin:0" data-d="${i}">Hapus</button></div>`).join(""):"Kosong."}
+$("#sv2").onclick=()=>{nota();const a=hist();a.unshift({n:$("#cn").value||"-",i:$("#ci").value||"-",t:new Date().toLocaleString("id-ID")});try{localStorage.setItem("lc",JSON.stringify(a.slice(0,30)))}catch(e){}showH()};
+$("#hist").onclick=e=>{const d=e.target.dataset.d;if(d===undefined)return;const a=hist();a.splice(+d,1);try{localStorage.setItem("lc",JSON.stringify(a))}catch(x){}showH()};
+showH();
+</script>
+</body>
+</html>
